@@ -42,6 +42,7 @@ export interface CustomTemplate {
 export interface ColorOption {
   name: string
   hex: string
+  imageId?: string
 }
 
 export interface SpecRow {
@@ -54,6 +55,7 @@ export interface SpecRow {
   qtyPerBox?: number
   boxSize?: string
   grossWeight?: number
+  imageId?: string
 }
 
 export interface SellingPoint {

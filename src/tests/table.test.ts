@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { buildColumns, cellValue } from '../lib/table'
+import { buildColumns, buildThumbs, cellValue } from '../lib/table'
+import { demoProduct } from '../lib/product-factory'
 import type { SpecRow } from '../types'
 
 const ctxCNY = { currency: 'CNY' as const, rate: 7.2, rounding: 'exact' as const }
@@ -68,5 +69,50 @@ describe('cellValue', () => {
     expect(cellValue(empty, 'price1', ctxCNY)).toBe('—')
     expect(cellValue(empty, 'height', ctxCNY)).toBe('—')
     expect(cellValue(empty, 'anything', ctxCNY)).toBe('—')
+  })
+})
+
+describe('buildThumbs 缩略图优先级', () => {
+  test('颜色图 > 规格图 > 附加产品图（跳过主图）', () => {
+    const p = demoProduct()
+    p.colors = [
+      { name: '红色', hex: '#C93B2C', imageId: 'c1' },
+      { name: '白色', hex: '#FFFFFF' }
+    ]
+    p.specs[0].imageId = 's1'
+    p.images = [
+      { id: 'main', name: 'main.png' },
+      { id: 'e1', name: 'e1.png' },
+      { id: 'e2', name: 'e2.png' }
+    ]
+    expect(buildThumbs(p, 7)).toEqual(['c1', 's1', 'e1', 'e2'])
+  })
+
+  test('无配图时回退为附加产品图', () => {
+    const p = demoProduct()
+    p.images = [
+      { id: 'main', name: 'main.png' },
+      { id: 'e1', name: 'e1.png' }
+    ]
+    expect(buildThumbs(p, 7)).toEqual(['e1'])
+  })
+
+  test('去重与上限', () => {
+    const p = demoProduct()
+    p.colors = [
+      { name: '红色', hex: '#C93B2C', imageId: 'x1' },
+      { name: '橙色', hex: '#E67E22', imageId: 'x1' }
+    ]
+    p.images = []
+    expect(buildThumbs(p, 7)).toEqual(['x1'])
+    const many = Array.from({ length: 10 }, (_, i) => ({
+      name: `c${i}`,
+      hex: '#999999',
+      imageId: `v${i}`
+    }))
+    p.colors = many
+    p.images = []
+    expect(buildThumbs(p, 7)).toHaveLength(7)
+    expect(buildThumbs(p, 7)[0]).toBe('v0')
   })
 })

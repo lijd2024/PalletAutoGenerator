@@ -31,7 +31,8 @@ export function SpecTableEditor({ specs, onChange }: Props) {
 
   return (
     <div>
-      <table className="spec-table">
+      <div className="table-scroll">
+        <table className="spec-table">
         <thead>
           <tr>
             <th>型号 *</th>
@@ -69,6 +70,7 @@ export function SpecTableEditor({ specs, onChange }: Props) {
           ))}
         </tbody>
       </table>
+      </div>
       <button className="btn btn-sm" onClick={() => onChange([...specs, { id: uid(), model: '' }])}>
         ＋ 添加型号
       </button>

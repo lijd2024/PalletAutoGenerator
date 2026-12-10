@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { colorHex, parseColors } from '../lib/colors'
+import { colorHex, mergeColorImages, parseColors } from '../lib/colors'
+import type { ColorOption } from '../types'
 
 describe('parseColors', () => {
   test('按多种分隔符拆分', () => {
@@ -27,5 +28,28 @@ describe('colorHex', () => {
   test('未知颜色返回中性回退色', () => {
     expect(colorHex('薄荷绿')).toBe('#A79E93')
     expect(colorHex('')).toBe('#A79E93')
+  })
+})
+
+describe('mergeColorImages', () => {
+  test('改名重解析时按名称保留图片', () => {
+    const prev: ColorOption[] = [
+      { name: '红色', hex: '#C93B2C', imageId: 'img-r' },
+      { name: '白色', hex: '#FFFFFF' }
+    ]
+    const merged = mergeColorImages('红色 / 白色 / 蓝色', prev)
+    expect(merged).toHaveLength(3)
+    expect(merged[0].imageId).toBe('img-r')
+    expect(merged[1].imageId).toBeUndefined()
+    expect(merged[2].imageId).toBeUndefined()
+    expect(merged[2].hex).toBe('#2E5FA3')
+  })
+
+  test('删除颜色后其图片随消失', () => {
+    const prev: ColorOption[] = [{ name: '红色', hex: '#C93B2C', imageId: 'img-r' }]
+    const merged = mergeColorImages('白色', prev)
+    expect(merged).toHaveLength(1)
+    expect(merged[0].name).toBe('白色')
+    expect(merged[0].imageId).toBeUndefined()
   })
 })

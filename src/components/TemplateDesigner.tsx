@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CustomTemplate, SlotType, TemplatePlaceholder } from '../types'
 import { uid } from '../lib/id'
 import { DEFAULT_SLOT_FONT, removeCustomTemplate, upsertCustomTemplate } from '../lib/customTemplates'
@@ -6,7 +6,8 @@ import { fileToImageAsset } from '../lib/image'
 import { ensureImageUrl, putImageBlob, revokeImageUrl } from '../lib/imageStore'
 import { demoProduct } from '../lib/product-factory'
 import { defaultExportSettings } from '../lib/price'
-import { CustomTemplateRenderer } from './CustomTemplateRenderer'
+import { CustomTemplateRenderer, SlotContent } from './CustomTemplateRenderer'
+import { NumField } from './NumField'
 
 const CANVAS_W = 1456
 const CANVAS_H = 1024
@@ -69,7 +70,9 @@ export function TemplateDesigner({ templates, resolveImage, onChange, onBack }: 
   const [drag, setDrag] = useState<DragState | null>(null)
   const [ghost, setGhost] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const [previewMode, setPreviewMode] = useState(false)
+  const [showGhost, setShowGhost] = useState(true)
   const [savedFlash, setSavedFlash] = useState(false)
+  const demoProductData = useMemo(() => demoProduct(), [])
   const canvasRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.4)
@@ -302,6 +305,12 @@ export function TemplateDesigner({ templates, resolveImage, onChange, onBack }: 
             <input type="checkbox" checked={previewMode} onChange={e => setPreviewMode(e.target.checked)} />
             预览填充效果
           </label>
+          {!previewMode && (
+            <label className="d-color-label">
+              <input type="checkbox" checked={showGhost} onChange={e => setShowGhost(e.target.checked)} />
+              框内显示内容
+            </label>
+          )}
           <button className="btn btn-primary" onClick={saveDraft}>
             保存模板
           </button>
@@ -350,6 +359,25 @@ export function TemplateDesigner({ templates, resolveImage, onChange, onBack }: 
                   style={{ left: ph.x * scale, top: ph.y * scale, width: ph.w * scale, height: ph.h * scale }}
                   onPointerDown={e => startMove(e, ph)}
                 >
+                  {showGhost && (
+                    <div className="d-ph-content">
+                      <div
+                        style={{
+                          width: ph.w,
+                          height: ph.h,
+                          transform: `scale(${scale})`,
+                          transformOrigin: '0 0'
+                        }}
+                      >
+                        <SlotContent
+                          ph={ph}
+                          product={demoProductData}
+                          settings={defaultExportSettings}
+                          resolveImage={resolveImage}
+                        />
+                      </div>
+                    </div>
+                  )}
                   <span className="d-ph-label">{SLOT_LABELS[ph.type]}</span>
                   {selectedId === ph.id && (
                     <span className="d-handle" onPointerDown={e => startResize(e, ph)} />
@@ -395,48 +423,34 @@ export function TemplateDesigner({ templates, resolveImage, onChange, onBack }: 
             <div className="d-num-grid">
               <label className="field">
                 <span>X</span>
-                <input
-                  inputMode="numeric"
-                  value={selected.x}
-                  onChange={e => updateSelected({ x: clamp(Number(e.target.value) || 0, 0, CANVAS_W - selected.w) })}
-                />
+                <NumField value={selected.x} min={0} max={CANVAS_W - selected.w} onCommit={n => updateSelected({ x: n })} />
               </label>
               <label className="field">
                 <span>Y</span>
-                <input
-                  inputMode="numeric"
-                  value={selected.y}
-                  onChange={e => updateSelected({ y: clamp(Number(e.target.value) || 0, 0, CANVAS_H - selected.h) })}
-                />
+                <NumField value={selected.y} min={0} max={CANVAS_H - selected.h} onCommit={n => updateSelected({ y: n })} />
               </label>
               <label className="field">
                 <span>宽</span>
-                <input
-                  inputMode="numeric"
+                <NumField
                   value={selected.w}
-                  onChange={e =>
-                    updateSelected({ w: clamp(Number(e.target.value) || MIN_SIZE, MIN_SIZE, CANVAS_W - selected.x) })
-                  }
+                  min={MIN_SIZE}
+                  max={CANVAS_W - selected.x}
+                  onCommit={n => updateSelected({ w: n })}
                 />
               </label>
               <label className="field">
                 <span>高</span>
-                <input
-                  inputMode="numeric"
+                <NumField
                   value={selected.h}
-                  onChange={e =>
-                    updateSelected({ h: clamp(Number(e.target.value) || MIN_SIZE, MIN_SIZE, CANVAS_H - selected.y) })
-                  }
+                  min={MIN_SIZE}
+                  max={CANVAS_H - selected.y}
+                  onCommit={n => updateSelected({ h: n })}
                 />
               </label>
             </div>
             <label className="field">
               <span>字号（px）</span>
-              <input
-                inputMode="numeric"
-                value={selected.fontSize ?? ''}
-                onChange={e => updateSelected({ fontSize: clamp(Number(e.target.value) || 18, 10, 120) })}
-              />
+              <NumField value={selected.fontSize ?? 24} min={10} max={120} onCommit={n => updateSelected({ fontSize: n })} />
             </label>
             {selectedTypeIsText && (
               <>

@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { AppSettings, CustomTemplate, ImageAsset, Product } from '../types'
 import { PreviewPane } from './PreviewPane'
 import { ImageUploader } from './ImageUploader'
 import { SpecTableEditor } from './SpecTableEditor'
 import { ExportDialog } from './ExportDialog'
-import { parseColors } from '../lib/colors'
+import { mergeColorImages } from '../lib/colors'
 import { generateCopyFallback, generateCopyWithLLM } from '../lib/copy'
 import { fileToImageAsset, isCutoutReady, removeBackground } from '../lib/image'
 import { deleteImageBlob, ensureImageUrl, getImageBlob, putImageBlob, revokeImageUrl } from '../lib/imageStore'
@@ -29,6 +29,66 @@ const THEMES: Array<{ id: Product['theme']; label: string }> = [
   { id: 'noir', label: '深邃黑金' },
   { id: 'azure', label: '清爽蓝白' }
 ]
+
+interface VariantItem {
+  key: string
+  label: string
+  imageId?: string
+}
+
+function VariantTiles({
+  items,
+  resolveImage,
+  onUpload,
+  onClear
+}: {
+  items: VariantItem[]
+  resolveImage: (id: string) => string | undefined
+  onUpload: (key: string, file: File) => void
+  onClear: (key: string) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const activeKey = useRef('')
+
+  if (items.length === 0) return null
+
+  return (
+    <div className="variant-tiles">
+      {items.map(it => (
+        <div className="variant-tile" key={it.key}>
+          {it.imageId && resolveImage(it.imageId) ? (
+            <img src={resolveImage(it.imageId)} alt={it.label} />
+          ) : (
+            <div className="ph" />
+          )}
+          <span className="v-label">{it.label}</span>
+          <div className="v-ops">
+            <button
+              onClick={() => {
+                activeKey.current = it.key
+                inputRef.current?.click()
+              }}
+            >
+              上传
+            </button>
+            {it.imageId && <button onClick={() => onClear(it.key)}>清除</button>}
+          </div>
+        </div>
+      ))}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f) onUpload(activeKey.current, f)
+          e.target.value = ''
+        }}
+      />
+    </div>
+  )
+}
 
 const LAYOUTS: Array<{ id: Product['layout']; label: string }> = [
   { id: 'classic', label: '经典版式（图右）' },
@@ -114,6 +174,30 @@ export function ProductEditor({
     }
   }
 
+  const onVariantUpload = async (key: string, file: File) => {
+    const asset = await fileToImageAsset(file)
+    await putImageBlob(asset.id, asset.blob)
+    await ensureImageUrl(asset.id)
+    setTick(t => t + 1)
+    if (key.startsWith('c:')) {
+      const name = key.slice(2)
+      set({ colors: product.colors.map(c => (c.name === name ? { ...c, imageId: asset.id } : c)) })
+    } else if (key.startsWith('s:')) {
+      const sid = key.slice(2)
+      set({ specs: product.specs.map(s => (s.id === sid ? { ...s, imageId: asset.id } : s)) })
+    }
+  }
+
+  const onVariantClear = (key: string) => {
+    if (key.startsWith('c:')) {
+      const name = key.slice(2)
+      set({ colors: product.colors.map(c => (c.name === name ? { ...c, imageId: undefined } : c)) })
+    } else if (key.startsWith('s:')) {
+      const sid = key.slice(2)
+      set({ specs: product.specs.map(s => (s.id === sid ? { ...s, imageId: undefined } : s)) })
+    }
+  }
+
   const pointSlots = [0, 1, 2].map(i => product.points[i] ?? { title: '', desc: '' })
   const activeCustom = customTemplates.find(t => t.id === product.customTemplateId)
   const setPoint = (i: number, patch: Partial<{ title: string; desc: string }>) => {
@@ -167,7 +251,7 @@ export function ProductEditor({
             <span>颜色（用 / 、| 分隔）</span>
             <input
               value={product.colorsText}
-              onChange={e => set({ colorsText: e.target.value, colors: parseColors(e.target.value) })}
+              onChange={e => set({ colorsText: e.target.value, colors: mergeColorImages(e.target.value, product.colors) })}
               placeholder="如 红色/白色/宝蓝色"
             />
           </label>
@@ -180,6 +264,17 @@ export function ProductEditor({
                 </span>
               ))}
             </div>
+          )}
+          {product.colors.length > 0 && (
+            <>
+              <p className="variant-title">颜色实拍图（可选，展示在模板缩略图区）</p>
+              <VariantTiles
+                items={product.colors.map(c => ({ key: `c:${c.name}`, label: c.name, imageId: c.imageId }))}
+                resolveImage={resolveImage}
+                onUpload={(k, f) => void onVariantUpload(k, f)}
+                onClear={onVariantClear}
+              />
+            </>
           )}
         </section>
 
@@ -209,6 +304,19 @@ export function ProductEditor({
             </div>
           </div>
           <SpecTableEditor specs={product.specs} onChange={rows => set({ specs: rows })} />
+          {product.specs.some(s => s.model) && (
+            <>
+              <p className="variant-title">型号实拍图（可选，展示在模板缩略图区）</p>
+              <VariantTiles
+                items={product.specs
+                  .filter(s => s.model)
+                  .map(s => ({ key: `s:${s.id}`, label: s.model, imageId: s.imageId }))}
+                resolveImage={resolveImage}
+                onUpload={(k, f) => void onVariantUpload(k, f)}
+                onClear={onVariantClear}
+              />
+            </>
+          )}
           <p className="hint">各型号价格在规格表内设置；分界数量以下为单价1，以上为单价2。</p>
         </section>
 

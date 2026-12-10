@@ -29,7 +29,7 @@ describe('CustomTemplateRenderer 填充引擎', () => {
       ]
     })
     render(<CustomTemplateRenderer template={t} product={demoProduct()} settings={defaultExportSettings} resolveImage={() => undefined} />)
-    expect(screen.getByText('Dutch Oven')).toBeInTheDocument()
+    expect(screen.getByText('DUTCH OVEN')).toBeInTheDocument()
     expect(screen.getByText('荷兰锅 / 汤锅')).toBeInTheDocument()
     expect(screen.getByText('ITEM NO. DO-001')).toBeInTheDocument()
     expect(screen.getByText('¥61')).toBeInTheDocument()
@@ -87,5 +87,29 @@ describe('CustomTemplateRenderer 填充引擎', () => {
     render(<CustomTemplateRenderer template={t} product={p} settings={defaultExportSettings} resolveImage={() => undefined} />)
     expect(screen.getByText(/另有 \d+ 个型号/)).toBeInTheDocument()
     expect(screen.queryByText('M40')).not.toBeInTheDocument()
+  })
+
+  test('条款区域过小时字号自动缩小（所见即所得修复）', () => {
+    const t = makeTemplate({
+      placeholders: [{ id: 't', type: 'terms', x: 0, y: 0, w: 300, h: 50, fontSize: 40 }]
+    })
+    const { container } = render(
+      <CustomTemplateRenderer template={t} product={demoProduct()} settings={defaultExportSettings} resolveImage={() => undefined} />
+    )
+    const terms = container.querySelector('.ctpl-terms') as HTMLElement
+    expect(terms).not.toBeNull()
+    expect(parseInt(terms.style.fontSize, 10)).toBeLessThan(40)
+  })
+
+  test('标题超出宽度时附加省略号样式', () => {
+    const p = demoProduct()
+    p.titleEn = 'Extra Long Professional Grade Product Title'
+    const t = makeTemplate({
+      placeholders: [{ id: 'a', type: 'title', x: 0, y: 0, w: 160, h: 60, fontSize: 40 }]
+    })
+    const { container } = render(
+      <CustomTemplateRenderer template={t} product={p} settings={defaultExportSettings} resolveImage={() => undefined} />
+    )
+    expect(container.querySelector('.ctpl-ellipsis')).not.toBeNull()
   })
 })

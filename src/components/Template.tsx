@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ExportSettings, Product, SpecRow } from '../types'
-import { buildColumns, cellValue } from '../lib/table'
+import { buildColumns, buildThumbs, cellValue } from '../lib/table'
 import { generateCopyFallback } from '../lib/copy'
 import { paginateSpecs } from '../lib/pagination'
 
@@ -65,6 +65,7 @@ export function Template({ product, settings, resolveImage, pageIndex = 0 }: Tem
   const images = product.images
   const main = images[0]
   const mainUrl = main ? resolveImage(main.id) : undefined
+  const thumbIds = buildThumbs(product, 7, layout === 'minimal')
 
   const colorsPanel = shownColors.length > 0 && (
     <div className="tpl-colors">
@@ -80,11 +81,11 @@ export function Template({ product, settings, resolveImage, pageIndex = 0 }: Tem
       </ul>
     </div>
   )
-  const thumbsStrip = images.length > 0 && (
+  const thumbsStrip = thumbIds.length > 0 && (
     <div className="tpl-thumbs">
-      {images.slice(0, 8).map(img => {
-        const url = resolveImage(img.id)
-        return url ? <img key={img.id} src={url} alt={img.name} /> : null
+      {thumbIds.map(id => {
+        const url = resolveImage(id)
+        return url ? <img key={id} src={url} alt="" /> : null
       })}
     </div>
   )
@@ -139,11 +140,11 @@ export function Template({ product, settings, resolveImage, pageIndex = 0 }: Tem
           <section className="tpl-body">
             <div className="tpl-left">
               {colorsPanel}
-              {images.length > 1 && (
+              {thumbIds.length > 0 && (
                 <div className="tpl-thumbs">
-                  {images.slice(1, 7).map(img => {
-                    const url = resolveImage(img.id)
-                    return url ? <img key={img.id} src={url} alt={img.name} /> : null
+                  {thumbIds.map(id => {
+                    const url = resolveImage(id)
+                    return url ? <img key={id} src={url} alt="" /> : null
                   })}
                 </div>
               )}

@@ -1,5 +1,4 @@
 import type { ColorOption } from '../types'
-
 const PALETTE: Record<string, string> = {
   红: '#C93B2C',
   橙: '#E67E22',
@@ -51,4 +50,11 @@ export function parseColors(text: string): ColorOption[] {
     .map(s => s.trim())
     .filter(Boolean)
     .map(name => ({ name, hex: colorHex(name) }))
+}
+
+export function mergeColorImages(text: string, prev: ColorOption[]): ColorOption[] {
+  return parseColors(text).map(c => ({
+    ...c,
+    imageId: prev.find(p => p.name === c.name)?.imageId
+  }))
 }
