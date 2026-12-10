@@ -88,7 +88,7 @@ describe('cellValue', () => {
 })
 
 describe('buildThumbs 缩略图优先级', () => {
-  test('颜色图 > 规格图 > 附加产品图（跳过主图）', () => {
+  test('颜色图存在时仅输出颜色图（与色卡一一对应）', () => {
     const p = demoProduct()
     p.colors = [
       { name: '红色', hex: '#C93B2C', imageId: 'c1' },
@@ -100,7 +100,18 @@ describe('buildThumbs 缩略图优先级', () => {
       { id: 'e1', name: 'e1.png' },
       { id: 'e2', name: 'e2.png' }
     ]
-    expect(buildThumbs(p, 7)).toEqual(['c1', 's1', 'e1', 'e2'])
+    expect(buildThumbs(p, 7)).toEqual(['c1'])
+  })
+
+  test('排除颜色图时仅含规格图与附加图', () => {
+    const p = demoProduct()
+    p.colors = [{ name: '红色', hex: '#C93B2C', imageId: 'c1' }]
+    p.specs[0].imageId = 's1'
+    p.images = [
+      { id: 'main', name: 'main.png' },
+      { id: 'e1', name: 'e1.png' }
+    ]
+    expect(buildThumbs(p, 7, false, false)).toEqual(['s1', 'e1'])
   })
 
   test('无配图时回退为附加产品图', () => {

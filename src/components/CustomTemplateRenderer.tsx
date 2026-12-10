@@ -141,7 +141,7 @@ export function SlotContent({ ph, product, settings, resolveImage }: SlotProps):
       )
     }
     case 'images': {
-      const thumbIds = buildThumbs(product, 8, false)
+      const thumbIds = buildThumbs(product, 8, false, false)
       if (thumbIds.length === 0) return null
       const thumb = Math.max(40, Math.min(110, Math.floor((ph.h - 12) / 2)))
       return (
@@ -157,53 +157,69 @@ export function SlotContent({ ph, product, settings, resolveImage }: SlotProps):
         </div>
       )
     }
-    case 'variants': {
-      if (product.colors.length === 0) return null
-      const count = Math.max(1, product.colors.length)
-      const gap = 12
-      const auto = Math.floor((ph.w - gap * (count - 1)) / count)
-      const labelFs = Math.max(9, Math.min(ph.fontSize ?? 12, 16))
-      const tile = Math.max(
-        36,
-        Math.min(ph.variantTile ?? 110, ph.h - labelFs - 8, auto > 0 ? auto : 110)
-      )
-      return (
-        <div style={full}>
-          <div className="ctpl-variants" style={{ gap }}>
-            {product.colors.map(c => {
-              const url = c.imageId ? resolveImage(c.imageId) : undefined
-              return (
-                <div className="ctpl-variant" key={`${c.name}-${c.hex}`} style={{ width: tile }}>
-                  {url ? (
-                    <img src={url} alt={c.name} style={{ height: tile }} />
-                  ) : (
-                    <div
-                      className="ctpl-variant-fallback"
-                      style={{ height: tile, background: `${c.hex}26`, borderColor: c.hex }}
-                    />
-                  )}
-                  <span style={{ fontSize: labelFs }}>{truncate(c.name, 8)}</span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )
-    }
     case 'colors': {
       if (product.colors.length === 0) return null
       const shown = product.colors.slice(0, 20).map((c, i) => ({ ...c, name: L.colorNames[i] ?? c.name }))
       const extra = product.colors.length - shown.length
+
+      if (ph.colorStyle === 'photos') {
+        const count = Math.max(1, shown.length)
+        const gap = 12
+        const auto = Math.floor((ph.w - gap * (count - 1)) / count)
+        const labelFs = Math.max(9, Math.min(ph.fontSize ?? 12, 16))
+        const tile = Math.max(
+          36,
+          Math.min(ph.variantTile ?? 110, ph.h - labelFs - 8, auto > 0 ? auto : 110)
+        )
+        return (
+          <div style={full}>
+            <div className="ctpl-variants" style={{ gap }}>
+              {shown.map(c => {
+                const url = c.imageId ? resolveImage(c.imageId) : undefined
+                return (
+                  <div className="ctpl-variant" key={`${c.name}-${c.hex}`} style={{ width: tile }}>
+                    {url ? (
+                      <img src={url} alt={c.name} style={{ height: tile }} />
+                    ) : (
+                      <div
+                        className="ctpl-variant-fallback"
+                        style={{ height: tile, background: `${c.hex}26`, borderColor: c.hex }}
+                      />
+                    )}
+                    <span style={{ fontSize: labelFs }}>{truncate(c.name, 8)}</span>
+                  </div>
+                )
+              })}
+              {extra > 0 && (
+                <div className="ctpl-variant" style={{ width: Math.max(40, Math.min(110, tile)) }}>
+                  <div className="ctpl-variant-fallback" style={{ height: tile, background: 'rgba(0,0,0,0.05)' }} />
+                  <span style={{ fontSize: labelFs }}>+{extra}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      }
+
       const fs = fitColorsFont(ph.w - 12, ph.h - 8, shown.map(c => c.name), ph.fontSize ?? 16)
+      const dot = Math.max(12, Math.min(22, Math.round(fs * 0.9)))
       return (
         <div style={full}>
           <ul className="ctpl-colors" style={{ fontSize: fs }}>
-            {shown.map(c => (
-              <li key={`${c.name}-${c.hex}`}>
-                <i className="ctpl-dot" style={{ background: c.hex }} />
-                {c.name}
-              </li>
-            ))}
+            {shown.map(c => {
+              const url = c.imageId ? resolveImage(c.imageId) : undefined
+              return (
+                <li key={`${c.name}-${c.hex}`}>
+                  <i
+                    className="ctpl-dot"
+                    style={{ width: dot, height: dot, ...(url ? undefined : { background: c.hex }) }}
+                  >
+                    {url && <img src={url} alt="" />}
+                  </i>
+                  {c.name}
+                </li>
+              )
+            })}
             {extra > 0 && <li>+{extra} more</li>}
           </ul>
         </div>

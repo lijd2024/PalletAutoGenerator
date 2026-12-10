@@ -64,6 +64,8 @@ await page.addInitScript(
 )
 
 await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' })
+await page.waitForSelector('.product-card', { timeout: 15000 })
+await page.screenshot({ path: 'test-artifacts/list-page.png' })
 await page.click('.product-card')
 await page.waitForSelector('.ctpl-slot', { timeout: 15000 })
 await page.waitForTimeout(600)

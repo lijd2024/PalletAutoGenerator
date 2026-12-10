@@ -103,8 +103,7 @@ const FIELD_SLOT_MAP: Array<{ label: string; slot: SlotType }> = [
   { label: '编号', slot: 'itemNo' },
   { label: '主图', slot: 'image' },
   { label: '缩略图组', slot: 'images' },
-  { label: '颜色变体图', slot: 'variants' },
-  { label: '色卡', slot: 'colors' },
+  { label: '色卡/颜色变体', slot: 'colors' },
   { label: '报价表', slot: 'table' },
   { label: '卖点组', slot: 'points' },
   { label: '贸易条款', slot: 'terms' }
@@ -131,6 +130,7 @@ export function ProductEditor({
   const [aiBusy, setAiBusy] = useState(false)
   const [cutoutBusy, setCutoutBusy] = useState('')
   const [previewPage, setPreviewPage] = useState(0)
+  const [previewLang, setPreviewLang] = useState<'zh' | 'en'>('zh')
   const [, setTick] = useState(0)
   const previewPages = paginateSpecs(product.specs)
   const pageIdx = Math.min(previewPage, previewPages.length - 1)
@@ -225,6 +225,8 @@ export function ProductEditor({
     activeCustom && !slots.some(s => usedSlots.has(s)) ? (
       <span className="badge-unused">当前模板未使用</span>
     ) : null
+
+  const hasSlot = (s: SlotType) => usedSlots.has(s)
   const setPoint = (i: number, patch: Partial<{ title: string; desc: string }>) => {
     const arr = [0, 1, 2].map(j => product.points?.[j] ?? { title: '', desc: '' })
     arr[i] = { ...arr[i], ...patch }
@@ -270,13 +272,18 @@ export function ProductEditor({
               <span>产品名称（英文）</span>
               <input value={product.nameEn} onChange={e => set({ nameEn: e.target.value })} placeholder="如 Dutch Oven" />
             </label>
+            {activeCustom && hasSlot('subtitle') && (
+              <p className="hint field-full" style={{ margin: 0 }}>
+                当前模板使用「副标题」占位：中文版显示英文名，英文版显示中文名。
+              </p>
+            )}
           </div>
         </section>
 
         <section className="panel">
           <div className="panel-head">
             <h3>颜色</h3>
-            <div className="right">{badge(['colors', 'variants'])}</div>
+            <div className="right">{badge(['colors'])}</div>
           </div>
           <label className="field">
             <span>颜色（用 / 、| 分隔）</span>
@@ -286,14 +293,16 @@ export function ProductEditor({
               placeholder="如 红色/白色/宝蓝色"
             />
           </label>
-          <label className="field">
-            <span>颜色英文名（用 / 分隔，顺序与中文一致；英文版货盘显示）</span>
-            <input
-              value={product.colorsEnText ?? ''}
-              onChange={e => set({ colorsEnText: e.target.value })}
-              placeholder="如 red/white/blue"
-            />
-          </label>
+          {hasSlot('colors') && (
+            <label className="field">
+              <span>颜色英文名（用 / 分隔，顺序与中文一致；英文版货盘显示）</span>
+              <input
+                value={product.colorsEnText ?? ''}
+                onChange={e => set({ colorsEnText: e.target.value })}
+                placeholder="如 red/white/blue"
+              />
+            </label>
+          )}
           {product.colors.length > 0 && (
             <div className="color-chips">
               {product.colors.map(c => (
@@ -322,7 +331,7 @@ export function ProductEditor({
             <h3>产品图片</h3>
             <div className="right">
               <span className="hint">共 {product.images.length} 张{cutoutBusy ? ' · 抠图中…' : ''}</span>
-              {badge(['image', 'images', 'variants'])}
+              {badge(['image', 'images', 'colors'])}
             </div>
           </div>
           <ImageUploader
@@ -396,9 +405,11 @@ export function ProductEditor({
             <h3>文案与模板</h3>
             <div className="right">
               {badge(['title', 'subtitle', 'tagline', 'points'])}
-              <button className="btn btn-sm" disabled={aiBusy} onClick={onGenerateCopy}>
-                {aiBusy ? '生成中…' : settings.ai ? 'AI 生成英文版' : 'AI 生成英文版（规则引擎）'}
-              </button>
+              {(hasSlot('points') || hasSlot('tagline') || hasSlot('title')) && (
+                <button className="btn btn-sm" disabled={aiBusy} onClick={onGenerateCopy}>
+                  {aiBusy ? '生成中…' : settings.ai ? 'AI 生成英文版' : 'AI 生成英文版（规则引擎）'}
+                </button>
+              )}
             </div>
           </div>
           {activeCustom && (
@@ -410,60 +421,66 @@ export function ProductEditor({
               ))}
             </div>
           )}
-          <div className="form-grid">
+          {hasSlot('title') && (
             <label className="field field-full">
               <span>主标题（英文大字；中文版标题即「产品名称（中文）」）</span>
               <input value={product.titleEn} onChange={e => set({ titleEn: e.target.value })} placeholder="如 Dutch Oven" />
             </label>
-            <label className="field">
-              <span>副文案（中文一句话）</span>
-              <input
-                value={product.taglineCn ?? ''}
-                onChange={e => set({ taglineCn: e.target.value })}
-                placeholder="如 珐琅铸铁锅，为日常美食烹饪而生"
-              />
-            </label>
-            <label className="field">
-              <span>副文案（英文一句话）</span>
-              <input value={product.tagline} onChange={e => set({ tagline: e.target.value })} />
-            </label>
-          </div>
-          <div className="copy-grid" style={{ marginTop: 12 }}>
-            <div>
-              <p className="variant-title">中文卖点</p>
-              {[0, 1, 2].map(i => (
-                <div className="point-row" key={`cn-${i}`}>
-                  <input
-                    value={cnPointSlots[i].title}
-                    placeholder={`卖点${i + 1}标题`}
-                    onChange={e => setPointCn(i, { title: e.target.value })}
-                  />
-                  <input
-                    value={cnPointSlots[i].desc}
-                    placeholder={`卖点${i + 1}描述`}
-                    onChange={e => setPointCn(i, { desc: e.target.value })}
-                  />
-                </div>
-              ))}
+          )}
+          {hasSlot('tagline') && (
+            <>
+              <label className="field">
+                <span>副文案（中文一句话）</span>
+                <input
+                  value={product.taglineCn ?? ''}
+                  onChange={e => set({ taglineCn: e.target.value })}
+                  placeholder="如 珐琅铸铁锅，为日常美食烹饪而生"
+                />
+              </label>
+              <label className="field">
+                <span>副文案（英文一句话）</span>
+                <input value={product.tagline} onChange={e => set({ tagline: e.target.value })} />
+              </label>
+            </>
+          )}
+          {hasSlot('points') && (
+            <div className="copy-grid" style={{ marginTop: 12 }}>
+              <div>
+                <p className="variant-title">中文卖点</p>
+                {[0, 1, 2].map(i => (
+                  <div className="point-row" key={`cn-${i}`}>
+                    <input
+                      value={cnPointSlots[i].title}
+                      placeholder={`卖点${i + 1}标题`}
+                      onChange={e => setPointCn(i, { title: e.target.value })}
+                    />
+                    <input
+                      value={cnPointSlots[i].desc}
+                      placeholder={`卖点${i + 1}描述`}
+                      onChange={e => setPointCn(i, { desc: e.target.value })}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div>
+                <p className="variant-title">English 卖点</p>
+                {[0, 1, 2].map(i => (
+                  <div className="point-row" key={`en-${i}`}>
+                    <input
+                      value={pointSlots[i].title}
+                      placeholder={`Point ${i + 1} title`}
+                      onChange={e => setPoint(i, { title: e.target.value })}
+                    />
+                    <input
+                      value={pointSlots[i].desc}
+                      placeholder={`Point ${i + 1} desc`}
+                      onChange={e => setPoint(i, { desc: e.target.value })}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
-            <div>
-              <p className="variant-title">English 卖点</p>
-              {[0, 1, 2].map(i => (
-                <div className="point-row" key={`en-${i}`}>
-                  <input
-                    value={pointSlots[i].title}
-                    placeholder={`Point ${i + 1} title`}
-                    onChange={e => setPoint(i, { title: e.target.value })}
-                  />
-                  <input
-                    value={pointSlots[i].desc}
-                    placeholder={`Point ${i + 1} desc`}
-                    onChange={e => setPoint(i, { desc: e.target.value })}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
+          )}
           <label className="field" style={{ marginTop: 12 }}>
             <span>自定义模板</span>
             <select
@@ -512,13 +529,23 @@ export function ProductEditor({
               </label>
             </>
           )}
-          {!settings.ai && <p className="hint">未配置 LLM 时使用内置规则生成英文文案；可在列表页"服务设置"中配置 API Key。</p>}
+          {hasSlot('points') && !settings.ai && (
+            <p className="hint">未配置 LLM 时使用内置规则生成英文文案；可在列表页"服务设置"中配置 API Key。</p>
+          )}
         </section>
       </div>
 
       <aside className="editor-preview">
         <div className="preview-label">
           实时预览
+          <span className="lang-toggle">
+            <button className={previewLang === 'zh' ? 'active' : ''} onClick={() => setPreviewLang('zh')}>
+              中文版
+            </button>
+            <button className={previewLang === 'en' ? 'active' : ''} onClick={() => setPreviewLang('en')}>
+              英文版
+            </button>
+          </span>
           {previewPages.length > 1 && !activeCustom && (
             <span className="pager">
               <button disabled={pageIdx === 0} onClick={() => setPreviewPage(pageIdx - 1)}>
@@ -535,7 +562,7 @@ export function ProductEditor({
         </div>
         <PreviewPane
           product={product}
-          settings={defaultExportSettings}
+          settings={{ ...defaultExportSettings, lang: previewLang }}
           resolveImage={resolveImage}
           pageIndex={pageIdx}
           customTemplate={activeCustom}

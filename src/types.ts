@@ -13,7 +13,6 @@ export type SlotType =
   | 'itemNo'
   | 'image'
   | 'images'
-  | 'variants'
   | 'colors'
   | 'table'
   | 'points'
@@ -32,6 +31,7 @@ export interface TemplatePlaceholder {
   align?: 'left' | 'center' | 'right'
   text?: string
   variantTile?: number
+  colorStyle?: 'dots' | 'photos'
 }
 
 export interface CustomTemplate {

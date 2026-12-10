@@ -53,11 +53,23 @@ export async function renderTemplateToCanvas(
   scale = 2,
   pageIndex = 0
 ): Promise<HTMLCanvasElement> {
-  await Promise.all(product.images.map(img => ensureImageUrl(img.id)))
+  await warmImages(product)
   return await renderComponentToCanvas(
     <Template product={product} settings={settings} resolveImage={peekImageUrl} pageIndex={pageIndex} />,
     scale
   )
+}
+
+async function warmImages(product: Product): Promise<void> {
+  const ids = new Set<string>()
+  product.images.forEach(i => ids.add(i.id))
+  product.colors?.forEach(c => {
+    if (c.imageId) ids.add(c.imageId)
+  })
+  product.specs?.forEach(s => {
+    if (s.imageId) ids.add(s.imageId)
+  })
+  await Promise.all(Array.from(ids).map(id => ensureImageUrl(id)))
 }
 
 function downloadCanvas(canvas: HTMLCanvasElement, filename: string): void {
@@ -97,7 +109,7 @@ export async function exportProductPng(
   const base = safeName(product)
   const ct = findCustomTemplate(customTemplates, product.customTemplateId)
   if (ct) {
-    await Promise.all(product.images.map(img => ensureImageUrl(img.id)))
+    await warmImages(product)
     if (ct.backgroundId) await ensureImageUrl(ct.backgroundId)
     const canvas = await renderComponentToCanvas(
       <CustomTemplateRenderer template={ct} product={product} settings={settings} resolveImage={peekImageUrl} />

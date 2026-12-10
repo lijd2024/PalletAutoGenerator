@@ -20,8 +20,7 @@ const SLOT_LABELS: Record<SlotType, string> = {
   itemNo: '编号',
   image: '主图',
   images: '缩略图组',
-  variants: '颜色变体图',
-  colors: '色卡',
+  colors: '色卡/颜色变体',
   table: '规格报价表',
   points: '卖点组',
   terms: '贸易条款',
@@ -453,16 +452,41 @@ export function TemplateDesigner({ templates, resolveImage, onChange, onBack }: 
               <span>字号（px）</span>
               <NumField value={selected.fontSize ?? 24} min={10} max={120} onCommit={n => updateSelected({ fontSize: n })} />
             </label>
-            {selected.type === 'variants' && (
-              <label className="field">
-                <span>变体图块大小（px，留空自动）</span>
-                <NumField
-                  value={selected.variantTile ?? 0}
-                  min={0}
-                  max={200}
-                  onCommit={n => updateSelected({ variantTile: n === 0 ? undefined : n })}
-                />
-              </label>
+            {selected.type === 'colors' && (
+              <>
+                <div className="field">
+                  <span>显示样式</span>
+                  <div className="radio-row">
+                    <label>
+                      <input
+                        type="radio"
+                        checked={(selected.colorStyle ?? 'dots') === 'dots'}
+                        onChange={() => updateSelected({ colorStyle: 'dots' })}
+                      />{' '}
+                      圆点 + 名称
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        checked={selected.colorStyle === 'photos'}
+                        onChange={() => updateSelected({ colorStyle: 'photos' })}
+                      />{' '}
+                      图片方块 + 名称
+                    </label>
+                  </div>
+                </div>
+                {selected.colorStyle === 'photos' && (
+                  <label className="field">
+                    <span>图块大小（px，0 为自动）</span>
+                    <NumField
+                      value={selected.variantTile ?? 0}
+                      min={0}
+                      max={200}
+                      onCommit={n => updateSelected({ variantTile: n === 0 ? undefined : n })}
+                    />
+                  </label>
+                )}
+              </>
             )}
             {selectedTypeIsText && (
               <>

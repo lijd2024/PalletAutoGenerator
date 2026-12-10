@@ -72,20 +72,22 @@ describe('CustomTemplateRenderer 填充引擎', () => {
     expect(container.querySelector('.ctpl-img')).toBeNull()
   })
 
-  test('颜色变体图：有图渲染图片、无图渲染色块兜底', () => {
+  test('色卡图片模式：有图渲染图片、无图渲染色块兜底', () => {
     const p = demoProduct()
     p.colors = [
       { name: '红色', hex: '#C93B2C', imageId: 'img-red' },
       { name: '白色', hex: '#FFFFFF' }
     ]
     const t = makeTemplate({
-      placeholders: [{ id: 'v', type: 'variants', x: 40, y: 300, w: 800, h: 160 }]
+      placeholders: [
+        { id: 'v', type: 'colors', x: 40, y: 300, w: 800, h: 160, colorStyle: 'photos' }
+      ]
     })
     const { container } = render(
       <CustomTemplateRenderer
         template={t}
         product={p}
-        settings={enSettings}
+        settings={defaultExportSettings}
         resolveImage={id => (id === 'img-red' ? 'blob:red' : undefined)}
       />
     )
@@ -94,6 +96,47 @@ describe('CustomTemplateRenderer 填充引擎', () => {
     expect(img?.src).toBe('blob:red')
     expect(container.querySelector('.ctpl-variant-fallback')).not.toBeNull()
     expect(screen.getByText('白色')).toBeInTheDocument()
+  })
+
+  test('色卡圆点模式：有图时圆点显示为图片', () => {
+    const p = demoProduct()
+    p.colors = [
+      { name: '红色', hex: '#C93B2C', imageId: 'img-red' },
+      { name: '白色', hex: '#FFFFFF' }
+    ]
+    const t = makeTemplate({
+      placeholders: [{ id: 'v', type: 'colors', x: 40, y: 300, w: 800, h: 60 }]
+    })
+    const { container } = render(
+      <CustomTemplateRenderer
+        template={t}
+        product={p}
+        settings={defaultExportSettings}
+        resolveImage={id => (id === 'img-red' ? 'blob:red' : undefined)}
+      />
+    )
+    const dotImg = container.querySelector('.ctpl-dot img') as HTMLImageElement | null
+    expect(dotImg).not.toBeNull()
+    expect(dotImg!.src).toBe('blob:red')
+    expect(screen.getByText('红色')).toBeInTheDocument()
+  })
+
+  test('旧版 variants 占位迁移为 colors 图片模式', async () => {
+    const { loadCustomTemplates } = await import('../lib/customTemplates')
+    localStorage.setItem(
+      'palgen.customTemplates.v1',
+      JSON.stringify([
+        {
+          id: 't1',
+          name: '旧模板',
+          placeholders: [{ id: 'v', type: 'variants', x: 0, y: 0, w: 100, h: 100 }],
+          createdAt: 1
+        }
+      ])
+    )
+    const list = loadCustomTemplates()
+    expect(list[0].placeholders[0].type).toBe('colors')
+    expect(list[0].placeholders[0].colorStyle).toBe('photos')
   })
 
   test('背景图 id 传入时渲染背景 img 节点', () => {

@@ -53,8 +53,19 @@ export function parseColors(text: string): ColorOption[] {
 }
 
 export function mergeColorImages(text: string, prev: ColorOption[]): ColorOption[] {
-  return parseColors(text).map(c => ({
-    ...c,
-    imageId: prev.find(p => p.name === c.name)?.imageId
-  }))
+  const parsed = parseColors(text)
+  const used = new Set<number>()
+  const sameCount = prev.length === parsed.length
+  return parsed.map((c, i) => {
+    let imageId: string | undefined
+    const nameIdx = prev.findIndex((p, idx) => p.name === c.name && !used.has(idx))
+    if (nameIdx >= 0) {
+      imageId = prev[nameIdx].imageId
+      used.add(nameIdx)
+    } else if (sameCount && prev[i] && !used.has(i)) {
+      imageId = prev[i].imageId
+      used.add(i)
+    }
+    return { ...c, imageId }
+  })
 }

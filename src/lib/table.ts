@@ -71,12 +71,16 @@ function priceOrDash(v: number | undefined, ctx: PriceContext): string {
   return formatPrice(convertPrice(v, ctx.currency, ctx.rate, ctx.rounding), ctx.currency)
 }
 
-export function buildThumbs(p: Product, max = 7, includeMain = false): string[] {
+export function buildThumbs(p: Product, max = 7, includeMain = false, includeColorImages = true): string[] {
   const ids: string[] = []
   const push = (id?: string) => {
     if (id && !ids.includes(id) && ids.length < max) ids.push(id)
   }
-  p.colors.forEach(c => push(c.imageId))
+  const colorImgs = p.colors.map(c => c.imageId).filter((id): id is string => Boolean(id))
+  if (includeColorImages && colorImgs.length > 0) {
+    colorImgs.forEach(id => push(id))
+    return ids
+  }
   p.specs.forEach(s => push(s.imageId))
   const extras = includeMain ? p.images : p.images.slice(1)
   extras.forEach(i => push(i.id))

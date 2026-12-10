@@ -2,12 +2,23 @@ import type { CustomTemplate, SlotType, SpecRow, TemplatePlaceholder } from '../
 
 const KEY = 'palgen.customTemplates.v1'
 
+function migrateTemplate(t: CustomTemplate): CustomTemplate {
+  return {
+    ...t,
+    placeholders: (t.placeholders ?? []).map(ph =>
+      ph.type === ('variants' as SlotType)
+        ? { ...ph, type: 'colors' as SlotType, colorStyle: 'photos' as const }
+        : ph
+    )
+  }
+}
+
 export function loadCustomTemplates(): CustomTemplate[] {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return []
     const list = JSON.parse(raw) as CustomTemplate[]
-    return Array.isArray(list) ? list : []
+    return Array.isArray(list) ? list.map(migrateTemplate) : []
   } catch {
     return []
   }

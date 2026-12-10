@@ -45,11 +45,46 @@ describe('mergeColorImages', () => {
     expect(merged[2].hex).toBe('#2E5FA3')
   })
 
-  test('删除颜色后其图片随消失', () => {
-    const prev: ColorOption[] = [{ name: '红色', hex: '#C93B2C', imageId: 'img-r' }]
+  test('数量不变时改名按位置保留图片', () => {
+    const prev: ColorOption[] = [
+      { name: '红色', hex: '#C93B2C', imageId: 'img-r' },
+      { name: '白色', hex: '#FFFFFF' }
+    ]
+    const merged = mergeColorImages('大红 / 米白', prev)
+    expect(merged[0].imageId).toBe('img-r')
+    expect(merged[1].imageId).toBeUndefined()
+  })
+
+  test('调换顺序时图片跟随颜色名', () => {
+    const prev: ColorOption[] = [
+      { name: '红色', hex: '#C93B2C', imageId: 'img-r' },
+      { name: '白色', hex: '#FFFFFF', imageId: 'img-w' }
+    ]
+    const merged = mergeColorImages('白色 / 红色', prev)
+    expect(merged[0].name).toBe('白色')
+    expect(merged[0].imageId).toBe('img-w')
+    expect(merged[1].name).toBe('红色')
+    expect(merged[1].imageId).toBe('img-r')
+  })
+
+  test('删除颜色后其图片随消失（数量减少时不按位置继承）', () => {
+    const prev: ColorOption[] = [
+      { name: '红色', hex: '#C93B2C', imageId: 'img-r' },
+      { name: '白色', hex: '#FFFFFF', imageId: 'img-w' }
+    ]
     const merged = mergeColorImages('白色', prev)
     expect(merged).toHaveLength(1)
     expect(merged[0].name).toBe('白色')
-    expect(merged[0].imageId).toBeUndefined()
+    expect(merged[0].imageId).toBe('img-w')
+  })
+
+  test('删除一个并新增一个时，新颜色不继承被删颜色的图', () => {
+    const prev: ColorOption[] = [
+      { name: '红色', hex: '#C93B2C', imageId: 'img-r' },
+      { name: '白色', hex: '#FFFFFF', imageId: 'img-w' }
+    ]
+    const merged = mergeColorImages('白色 / 蓝色', prev)
+    expect(merged[0].imageId).toBe('img-w')
+    expect(merged[1].imageId).toBeUndefined()
   })
 })

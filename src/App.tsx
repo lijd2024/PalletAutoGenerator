@@ -30,7 +30,15 @@ export default function App() {
     }
     const cts = loadCustomTemplates()
     const ids = new Set<string>()
-    list.forEach(p => p.images.forEach(i => ids.add(i.id)))
+    list.forEach(p => {
+      p.images.forEach(i => ids.add(i.id))
+      p.colors?.forEach(c => {
+        if (c.imageId) ids.add(c.imageId)
+      })
+      p.specs?.forEach(s => {
+        if (s.imageId) ids.add(s.imageId)
+      })
+    })
     cts.forEach(t => {
       if (t.backgroundId) ids.add(t.backgroundId)
     })
@@ -80,7 +88,10 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="topbar-logo">盘</div>
-        <div className="topbar-title">货盘生成器</div>
+        <div>
+          <div className="topbar-title">货盘生成器</div>
+          <div className="topbar-sub">Pallet Studio</div>
+        </div>
         <div className="topbar-right">
           {(current || view.name === 'designer') && (
             <button className="btn" onClick={() => setView({ name: 'list' })}>

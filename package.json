@@ -1,14 +1,33 @@
 {
   "name": "pallet-auto-generator",
-  "private": true,
+  "description": "外贸货盘/产品报价图生成器：图片上传、自动排版、模板设计器、双语报价、导出 PDF/图片",
   "version": "0.1.0",
+  "license": "MIT",
+  "author": "lijd2024",
+  "keywords": [
+    "product-catalog",
+    "quote-sheet",
+    "quotation",
+    "template-designer",
+    "rembg",
+    "export",
+    "react"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lijd2024/PalletAutoGenerator.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "node scripts/e2e-preview.mjs"
   },
   "dependencies": {
     "html2canvas-pro": "^1.5.8",
