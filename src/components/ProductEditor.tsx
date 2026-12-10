@@ -1,0 +1,375 @@
+import { useState } from 'react'
+import type { AppSettings, CustomTemplate, ImageAsset, Product } from '../types'
+import { PreviewPane } from './PreviewPane'
+import { ImageUploader } from './ImageUploader'
+import { SpecTableEditor } from './SpecTableEditor'
+import { ExportDialog } from './ExportDialog'
+import { parseColors } from '../lib/colors'
+import { generateCopyFallback, generateCopyWithLLM } from '../lib/copy'
+import { fileToImageAsset, isCutoutReady, removeBackground } from '../lib/image'
+import { deleteImageBlob, ensureImageUrl, getImageBlob, putImageBlob, revokeImageUrl } from '../lib/imageStore'
+import { defaultExportSettings } from '../lib/price'
+import { paginateSpecs } from '../lib/pagination'
+
+interface Props {
+  product: Product
+  settings: AppSettings
+  seriesOptions: string[]
+  customTemplates: CustomTemplate[]
+  resolveImage: (id: string) => string | undefined
+  onUpdate: (p: Product) => void
+  onBack: () => void
+  onOpenDesigner: () => void
+}
+
+const THEMES: Array<{ id: Product['theme']; label: string }> = [
+  { id: 'classic', label: '经典棕' },
+  { id: 'violet', label: '雅致紫' },
+  { id: 'forest', label: '森林绿' },
+  { id: 'noir', label: '深邃黑金' },
+  { id: 'azure', label: '清爽蓝白' }
+]
+
+const LAYOUTS: Array<{ id: Product['layout']; label: string }> = [
+  { id: 'classic', label: '经典版式（图右）' },
+  { id: 'gallery', label: '图左版式' },
+  { id: 'minimal', label: '极简版式（无大图）' }
+]
+
+function numOrZero(raw: string): number {
+  const n = Number(raw.trim())
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+}
+
+export function ProductEditor({
+  product,
+  settings,
+  seriesOptions,
+  customTemplates,
+  resolveImage,
+  onUpdate,
+  onBack,
+  onOpenDesigner
+}: Props) {
+  const [exportOpen, setExportOpen] = useState(false)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [cutoutBusy, setCutoutBusy] = useState('')
+  const [previewPage, setPreviewPage] = useState(0)
+  const [, setTick] = useState(0)
+  const previewPages = paginateSpecs(product.specs)
+  const pageIdx = Math.min(previewPage, previewPages.length - 1)
+
+  const set = (patch: Partial<Product>) => onUpdate({ ...product, ...patch })
+
+  const onAddFiles = async (files: File[]) => {
+    const assets: ImageAsset[] = []
+    for (const f of files) {
+      const asset = await fileToImageAsset(f)
+      await putImageBlob(asset.id, asset.blob)
+      await ensureImageUrl(asset.id)
+      assets.push({ id: asset.id, name: asset.name })
+    }
+    set({ images: [...product.images, ...assets] })
+  }
+
+  const onRemoveImage = (id: string) => {
+    void deleteImageBlob(id)
+    revokeImageUrl(id)
+    set({ images: product.images.filter(i => i.id !== id) })
+  }
+
+  const onMakeMain = (id: string) => {
+    const target = product.images.find(i => i.id === id)
+    if (!target) return
+    set({ images: [target, ...product.images.filter(i => i.id !== id)] })
+  }
+
+  const onCutout = async (id: string) => {
+    if (!isCutoutReady(settings.cutout) || cutoutBusy) return
+    setCutoutBusy(id)
+    try {
+      const blob = await getImageBlob(id)
+      if (!blob) return
+      const out = await removeBackground(blob, settings.cutout)
+      await putImageBlob(id, out)
+      revokeImageUrl(id)
+      await ensureImageUrl(id)
+      setTick(t => t + 1)
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : '抠图失败，请稍后重试')
+    } finally {
+      setCutoutBusy('')
+    }
+  }
+
+  const onGenerateCopy = async () => {
+    setAiBusy(true)
+    try {
+      const result = settings.ai ? await generateCopyWithLLM(product, settings.ai) : generateCopyFallback(product)
+      set({ titleEn: result.title, tagline: result.tagline, points: result.points })
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'AI 文案生成失败')
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
+  const pointSlots = [0, 1, 2].map(i => product.points[i] ?? { title: '', desc: '' })
+  const activeCustom = customTemplates.find(t => t.id === product.customTemplateId)
+  const setPoint = (i: number, patch: Partial<{ title: string; desc: string }>) => {
+    const arr = [0, 1, 2].map(j => product.points[j] ?? { title: '', desc: '' })
+    arr[i] = { ...arr[i], ...patch }
+    set({ points: arr })
+  }
+
+  return (
+    <div className="container editor">
+      <div className="editor-form">
+        <section className="panel">
+          <div className="panel-head">
+            <h3>基本信息</h3>
+          </div>
+          <div className="form-grid">
+            <label className="field">
+              <span>编号</span>
+              <input value={product.itemNo} onChange={e => set({ itemNo: e.target.value })} placeholder="如 DO-001" />
+            </label>
+            <label className="field">
+              <span>系列分类</span>
+              <input
+                list="series-options"
+                value={product.series}
+                onChange={e => set({ series: e.target.value })}
+                placeholder="如 珐琅系列"
+              />
+              <datalist id="series-options">
+                {seriesOptions.map(s => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            </label>
+            <label className="field">
+              <span>产品名称（中文）*</span>
+              <input value={product.name} onChange={e => set({ name: e.target.value })} placeholder="如 荷兰锅" />
+            </label>
+            <label className="field">
+              <span>产品名称（英文）</span>
+              <input value={product.nameEn} onChange={e => set({ nameEn: e.target.value })} placeholder="如 Dutch Oven" />
+            </label>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <h3>颜色</h3>
+          </div>
+          <label className="field">
+            <span>颜色（用 / 、| 分隔）</span>
+            <input
+              value={product.colorsText}
+              onChange={e => set({ colorsText: e.target.value, colors: parseColors(e.target.value) })}
+              placeholder="如 红色/白色/宝蓝色"
+            />
+          </label>
+          {product.colors.length > 0 && (
+            <div className="color-chips">
+              {product.colors.map(c => (
+                <span className="color-chip" key={`${c.name}-${c.hex}`}>
+                  <i style={{ background: c.hex }} />
+                  {c.name}
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <h3>产品图片</h3>
+            <div className="right">
+              <span className="hint">共 {product.images.length} 张{cutoutBusy ? ' · 抠图中…' : ''}</span>
+            </div>
+          </div>
+          <ImageUploader
+            images={product.images}
+            resolveImage={resolveImage}
+            canCutout={isCutoutReady(settings.cutout) && !cutoutBusy}
+            onAdd={onAddFiles}
+            onRemove={onRemoveImage}
+            onMakeMain={onMakeMain}
+            onCutout={onCutout}
+          />
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <h3>规格型号</h3>
+            <div className="right">
+              <span className="hint">共 {product.specs.length} 个型号</span>
+            </div>
+          </div>
+          <SpecTableEditor specs={product.specs} onChange={rows => set({ specs: rows })} />
+          <p className="hint">各型号价格在规格表内设置；分界数量以下为单价1，以上为单价2。</p>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <h3>报价信息</h3>
+          </div>
+          <div className="form-grid">
+            <label className="field">
+              <span>分界数量</span>
+              <input
+                inputMode="numeric"
+                value={product.minQty || ''}
+                onChange={e => set({ minQty: numOrZero(e.target.value) })}
+                placeholder="0 表示不分区"
+              />
+            </label>
+            <label className="field">
+              <span>价格口径</span>
+              <input value={product.priceNote} onChange={e => set({ priceNote: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>贸易条款</span>
+              <input value={product.tradeTerms} onChange={e => set({ tradeTerms: e.target.value })} placeholder="EXW, FOB" />
+            </label>
+            <label className="field">
+              <span>报价有效期</span>
+              <input value={product.validDays} onChange={e => set({ validDays: e.target.value })} placeholder="30 days" />
+            </label>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <h3>文案与模板</h3>
+            <div className="right">
+              <button className="btn btn-sm" disabled={aiBusy} onClick={onGenerateCopy}>
+                {aiBusy ? '生成中…' : settings.ai ? 'AI 生成文案' : 'AI 生成文案（规则引擎）'}
+              </button>
+            </div>
+          </div>
+          <div className="form-grid">
+            <label className="field field-full">
+              <span>主标题（英文大字）</span>
+              <input value={product.titleEn} onChange={e => set({ titleEn: e.target.value })} placeholder="如 Dutch Oven" />
+            </label>
+            <label className="field field-full">
+              <span>副文案（英文一句话）</span>
+              <input value={product.tagline} onChange={e => set({ tagline: e.target.value })} />
+            </label>
+          </div>
+          <div className="points-grid" style={{ marginTop: 10 }}>
+            {pointSlots.map((pt, i) => (
+              <div className="point-row" key={i}>
+                <input
+                  value={pt.title}
+                  placeholder={`卖点${i + 1}标题`}
+                  onChange={e => setPoint(i, { title: e.target.value })}
+                />
+                <input
+                  value={pt.desc}
+                  placeholder={`卖点${i + 1}描述`}
+                  onChange={e => setPoint(i, { desc: e.target.value })}
+                />
+              </div>
+            ))}
+          </div>
+          <label className="field" style={{ marginTop: 12 }}>
+            <span>自定义模板</span>
+            <select
+              value={product.customTemplateId ?? ''}
+              onChange={e => set({ customTemplateId: e.target.value || undefined })}
+            >
+              <option value="">不使用（内置主题/版式）</option>
+              {customTemplates.map(t => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {activeCustom ? (
+            <p className="hint">
+              已使用自定义模板「{activeCustom.name}」，下方内置主题/版式停用。
+              <button className="btn btn-sm" style={{ marginLeft: 6 }} onClick={onOpenDesigner}>
+                去设计器编辑
+              </button>
+            </p>
+          ) : (
+            <>
+              <label className="field" style={{ marginTop: 12 }}>
+                <span>模板风格</span>
+                <select value={product.theme} onChange={e => set({ theme: e.target.value as Product['theme'] })}>
+                  {THEMES.map(t => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field" style={{ marginTop: 12 }}>
+                <span>版式布局</span>
+                <select
+                  value={product.layout ?? 'classic'}
+                  onChange={e => set({ layout: e.target.value as Product['layout'] })}
+                >
+                  {LAYOUTS.map(l => (
+                    <option key={l.id} value={l.id}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          {!settings.ai && <p className="hint">未配置 LLM 时使用内置规则生成英文文案；可在列表页"服务设置"中配置 API Key。</p>}
+        </section>
+      </div>
+
+      <aside className="editor-preview">
+        <div className="preview-label">
+          实时预览
+          {previewPages.length > 1 && !activeCustom && (
+            <span className="pager">
+              <button disabled={pageIdx === 0} onClick={() => setPreviewPage(pageIdx - 1)}>
+                ‹
+              </button>
+              <b>
+                {pageIdx + 1} / {previewPages.length}
+              </b>
+              <button disabled={pageIdx >= previewPages.length - 1} onClick={() => setPreviewPage(pageIdx + 1)}>
+                ›
+              </button>
+            </span>
+          )}
+        </div>
+        <PreviewPane
+          product={product}
+          settings={defaultExportSettings}
+          resolveImage={resolveImage}
+          pageIndex={pageIdx}
+          customTemplate={activeCustom}
+        />
+        <div className="preview-footer">
+          <button className="btn" onClick={onBack}>
+            返回列表
+          </button>
+          <button className="btn btn-primary" onClick={() => setExportOpen(true)}>
+            导出图片 / PDF
+          </button>
+        </div>
+      </aside>
+
+      {exportOpen && (
+        <ExportDialog
+          products={[product]}
+          customTemplates={customTemplates}
+          resolveImage={resolveImage}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
+    </div>
+  )
+}
