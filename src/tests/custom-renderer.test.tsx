@@ -5,6 +5,8 @@ import { demoProduct } from '../lib/product-factory'
 import { defaultExportSettings } from '../lib/price'
 import type { CustomTemplate } from '../types'
 
+const enSettings = { ...defaultExportSettings, lang: 'en' as const }
+
 function makeTemplate(overrides: Partial<CustomTemplate> = {}): CustomTemplate {
   return {
     id: 'ct1',
@@ -17,7 +19,7 @@ function makeTemplate(overrides: Partial<CustomTemplate> = {}): CustomTemplate {
 }
 
 describe('CustomTemplateRenderer 填充引擎', () => {
-  test('填充标题 / 副标题 / 编号 / 表格 / 条款 / 静态文字', () => {
+  test('填充标题 / 副标题 / 编号 / 表格 / 条款 / 静态文字（英文版）', () => {
     const t = makeTemplate({
       placeholders: [
         { id: 'a', type: 'title', x: 0, y: 0, w: 700, h: 80 },
@@ -28,7 +30,9 @@ describe('CustomTemplateRenderer 填充引擎', () => {
         { id: 'f', type: 'text', x: 0, y: 980, w: 400, h: 30, text: '工厂直供' }
       ]
     })
-    render(<CustomTemplateRenderer template={t} product={demoProduct()} settings={defaultExportSettings} resolveImage={() => undefined} />)
+    render(
+      <CustomTemplateRenderer template={t} product={demoProduct()} settings={enSettings} resolveImage={() => undefined} />
+    )
     expect(screen.getByText('DUTCH OVEN')).toBeInTheDocument()
     expect(screen.getByText('荷兰锅 / 汤锅')).toBeInTheDocument()
     expect(screen.getByText('ITEM NO. DO-001')).toBeInTheDocument()
@@ -45,9 +49,12 @@ describe('CustomTemplateRenderer 填充引擎', () => {
         { id: 'c', type: 'colors', x: 0, y: 600, w: 700, h: 60 }
       ]
     })
-    render(<CustomTemplateRenderer template={t} product={demoProduct()} settings={defaultExportSettings} resolveImage={() => undefined} />)
+    render(
+      <CustomTemplateRenderer template={t} product={demoProduct()} settings={enSettings} resolveImage={() => undefined} />
+    )
     expect(screen.getByText('Premium Enamel Finish')).toBeInTheDocument()
-    expect(screen.getByText('红色')).toBeInTheDocument()
+    expect(screen.getByText('red')).toBeInTheDocument()
+    expect(screen.getByText('royal blue')).toBeInTheDocument()
   })
 
   test('无图片时主图占位不渲染', () => {
@@ -55,9 +62,38 @@ describe('CustomTemplateRenderer 填充引擎', () => {
       placeholders: [{ id: 'img', type: 'image', x: 900, y: 100, w: 450, h: 380 }]
     })
     const { container } = render(
-      <CustomTemplateRenderer template={t} product={demoProduct()} settings={defaultExportSettings} resolveImage={() => undefined} />
+      <CustomTemplateRenderer
+        template={t}
+        product={demoProduct()}
+        settings={enSettings}
+        resolveImage={() => undefined}
+      />
     )
     expect(container.querySelector('.ctpl-img')).toBeNull()
+  })
+
+  test('颜色变体图：有图渲染图片、无图渲染色块兜底', () => {
+    const p = demoProduct()
+    p.colors = [
+      { name: '红色', hex: '#C93B2C', imageId: 'img-red' },
+      { name: '白色', hex: '#FFFFFF' }
+    ]
+    const t = makeTemplate({
+      placeholders: [{ id: 'v', type: 'variants', x: 40, y: 300, w: 800, h: 160 }]
+    })
+    const { container } = render(
+      <CustomTemplateRenderer
+        template={t}
+        product={p}
+        settings={enSettings}
+        resolveImage={id => (id === 'img-red' ? 'blob:red' : undefined)}
+      />
+    )
+    expect(container.querySelector('.ctpl-variants')).not.toBeNull()
+    const img = container.querySelector('.ctpl-variant img') as HTMLImageElement | null
+    expect(img?.src).toBe('blob:red')
+    expect(container.querySelector('.ctpl-variant-fallback')).not.toBeNull()
+    expect(screen.getByText('白色')).toBeInTheDocument()
   })
 
   test('背景图 id 传入时渲染背景 img 节点', () => {
@@ -84,8 +120,10 @@ describe('CustomTemplateRenderer 填充引擎', () => {
     const t = makeTemplate({
       placeholders: [{ id: 'd', type: 'table', x: 80, y: 300, w: 1296, h: 200, fontSize: 18 }]
     })
-    render(<CustomTemplateRenderer template={t} product={p} settings={defaultExportSettings} resolveImage={() => undefined} />)
-    expect(screen.getByText(/另有 \d+ 个型号/)).toBeInTheDocument()
+    render(
+      <CustomTemplateRenderer template={t} product={p} settings={enSettings} resolveImage={() => undefined} />
+    )
+    expect(screen.getByText(/more sizes, contact sales/)).toBeInTheDocument()
     expect(screen.queryByText('M40')).not.toBeInTheDocument()
   })
 
@@ -94,7 +132,12 @@ describe('CustomTemplateRenderer 填充引擎', () => {
       placeholders: [{ id: 't', type: 'terms', x: 0, y: 0, w: 300, h: 50, fontSize: 40 }]
     })
     const { container } = render(
-      <CustomTemplateRenderer template={t} product={demoProduct()} settings={defaultExportSettings} resolveImage={() => undefined} />
+      <CustomTemplateRenderer
+        template={t}
+        product={demoProduct()}
+        settings={enSettings}
+        resolveImage={() => undefined}
+      />
     )
     const terms = container.querySelector('.ctpl-terms') as HTMLElement
     expect(terms).not.toBeNull()
@@ -108,7 +151,7 @@ describe('CustomTemplateRenderer 填充引擎', () => {
       placeholders: [{ id: 'a', type: 'title', x: 0, y: 0, w: 160, h: 60, fontSize: 40 }]
     })
     const { container } = render(
-      <CustomTemplateRenderer template={t} product={p} settings={defaultExportSettings} resolveImage={() => undefined} />
+      <CustomTemplateRenderer template={t} product={p} settings={enSettings} resolveImage={() => undefined} />
     )
     expect(container.querySelector('.ctpl-ellipsis')).not.toBeNull()
   })

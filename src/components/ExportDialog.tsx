@@ -26,7 +26,7 @@ export function ExportDialog({ products, customTemplates, resolveImage, onClose 
   const isCatalog = products.length > 1
 
   const rateNum = parseFloat(rate) > 0 ? parseFloat(rate) : 0
-  const settings: ExportSettings = { currency, rate: rateNum, rounding }
+  const settings: ExportSettings = { currency, rate: rateNum, rounding, lang: currency === 'USD' ? 'en' : 'zh' }
   const sample = products[0]?.specs.find(s => s.price1 != null)?.price1
   const previewPrice =
     sample != null ? formatPrice(convertPrice(sample, currency, rateNum, rounding), currency) : '—'
@@ -85,7 +85,9 @@ export function ExportDialog({ products, customTemplates, resolveImage, onClose 
       </div>
       <div className="export-preview">
         换算预览：示例价 {sample != null ? `¥${sample}` : '—'} → {previewPrice}
-        {currency === 'CNY' ? '（当前为人民币版本）' : `（按 1 USD = ${rateNum || '—'} CNY 换算）`}
+        {currency === 'CNY'
+          ? '（当前为人民币 · 中文版）'
+          : `（按 1 USD = ${rateNum || '—'} CNY 换算 · 英文版）`}
       </div>
       <div className="export-previewpane">
         <PreviewPane

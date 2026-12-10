@@ -35,6 +35,21 @@ describe('buildColumns', () => {
     expect(cols[3].label).toBe('≥ 100')
   })
 
+  test('中文表头', () => {
+    const cols = buildColumns(100, 'zh')
+    expect(cols.map(c => c.label)).toEqual([
+      '型号',
+      '高度(cm)',
+      '<100件',
+      '≥100件',
+      '单重(kg)',
+      '装箱量',
+      '箱规',
+      '毛重(kg)'
+    ])
+    expect(buildColumns(0, 'zh').find(c => c.key === 'priceAny')?.label).toBe('价格')
+  })
+
   test('未设置分界数量时输出单价格列', () => {
     const cols = buildColumns(0)
     expect(cols.map(c => c.key)).toContain('priceAny')

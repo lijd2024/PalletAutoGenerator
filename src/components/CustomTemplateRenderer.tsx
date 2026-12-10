@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { CustomTemplate, ExportSettings, Product, TemplatePlaceholder } from '../types'
 import { buildColumns, buildThumbs, cellValue } from '../lib/table'
-import { generateCopyFallback } from '../lib/copy'
+import { localizedContent, resolveLang } from '../lib/i18n'
 import { fitTableRows } from '../lib/customTemplates'
 import {
   fitColorsFont,
@@ -58,29 +58,29 @@ function LineBox({
 }
 
 export function SlotContent({ ph, product, settings, resolveImage }: SlotProps): ReactNode {
-  const fb = generateCopyFallback(product)
+  const lang = resolveLang(settings)
+  const L = localizedContent(product, lang)
   const full: CSSProperties = { width: '100%', height: '100%' }
+  const zh = lang === 'zh'
 
   switch (ph.type) {
     case 'title': {
-      const rawUpper = truncate(
-        (product.titleEn || product.nameEn || product.name || fb.title).trim() || 'Product',
-        60
-      ).toLocaleUpperCase('en-US')
-      const fit = fitSingleLine(rawUpper, ph.w - 8, ph.fontSize ?? 56, 18)
+      const rawBase = truncate(L.title, 60)
+      const raw = lang === 'en' ? rawBase.toLocaleUpperCase('en-US') : rawBase
+      const fit = fitSingleLine(raw, ph.w - 8, ph.fontSize ?? 56, 18)
       return (
         <LineBox align={ph.align}>
           <span
             className={fit.ellipsis ? 'ctpl-ellipsis' : 'ctpl-nowrap'}
             style={{ fontSize: fit.fontSize, color: ph.textColor, lineHeight: 1.15, fontWeight: 700, maxWidth: '100%' }}
           >
-            {rawUpper}
+            {raw}
           </span>
         </LineBox>
       )
     }
     case 'subtitle': {
-      const raw = product.name.trim()
+      const raw = L.subtitle
       if (!raw) return null
       const fit = fitSingleLine(raw, ph.w - 8, ph.fontSize ?? 34, 14)
       return (
@@ -95,7 +95,7 @@ export function SlotContent({ ph, product, settings, resolveImage }: SlotProps):
       )
     }
     case 'tagline': {
-      const raw = (product.tagline || fb.tagline).trim()
+      const raw = L.tagline
       const fit = fitWrapped(raw, ph.w - 8, ph.h - 6, 1.4, ph.fontSize ?? 22, 12)
       return (
         <LineBox align={ph.align}>
@@ -117,7 +117,7 @@ export function SlotContent({ ph, product, settings, resolveImage }: SlotProps):
     }
     case 'itemNo': {
       if (!product.itemNo.trim()) return null
-      const raw = `ITEM NO. ${product.itemNo.trim()}`
+      const raw = zh ? `编号 ${product.itemNo.trim()}` : `ITEM NO. ${product.itemNo.trim()}`
       const fit = fitSingleLine(raw, ph.w - 8, ph.fontSize ?? 20, 12)
       return (
         <LineBox align={ph.align}>
@@ -157,9 +157,42 @@ export function SlotContent({ ph, product, settings, resolveImage }: SlotProps):
         </div>
       )
     }
+    case 'variants': {
+      if (product.colors.length === 0) return null
+      const count = Math.max(1, product.colors.length)
+      const gap = 12
+      const auto = Math.floor((ph.w - gap * (count - 1)) / count)
+      const labelFs = Math.max(9, Math.min(ph.fontSize ?? 12, 16))
+      const tile = Math.max(
+        36,
+        Math.min(ph.variantTile ?? 110, ph.h - labelFs - 8, auto > 0 ? auto : 110)
+      )
+      return (
+        <div style={full}>
+          <div className="ctpl-variants" style={{ gap }}>
+            {product.colors.map(c => {
+              const url = c.imageId ? resolveImage(c.imageId) : undefined
+              return (
+                <div className="ctpl-variant" key={`${c.name}-${c.hex}`} style={{ width: tile }}>
+                  {url ? (
+                    <img src={url} alt={c.name} style={{ height: tile }} />
+                  ) : (
+                    <div
+                      className="ctpl-variant-fallback"
+                      style={{ height: tile, background: `${c.hex}26`, borderColor: c.hex }}
+                    />
+                  )}
+                  <span style={{ fontSize: labelFs }}>{truncate(c.name, 8)}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )
+    }
     case 'colors': {
       if (product.colors.length === 0) return null
-      const shown = product.colors.slice(0, 20)
+      const shown = product.colors.slice(0, 20).map((c, i) => ({ ...c, name: L.colorNames[i] ?? c.name }))
       const extra = product.colors.length - shown.length
       const fs = fitColorsFont(ph.w - 12, ph.h - 8, shown.map(c => c.name), ph.fontSize ?? 16)
       return (
@@ -179,7 +212,7 @@ export function SlotContent({ ph, product, settings, resolveImage }: SlotProps):
     case 'table': {
       const specs = product.specs.length ? product.specs : [{ id: 'empty-row', model: '' }]
       const fit = fitTableRows(ph, specs)
-      const cols = buildColumns(product.minQty)
+      const cols = buildColumns(product.minQty, lang)
       return (
         <div style={{ ...full, fontSize: fit.fontSize }}>
           <table className="ctpl-table">
@@ -203,7 +236,7 @@ export function SlotContent({ ph, product, settings, resolveImage }: SlotProps):
               {fit.truncated && (
                 <tr>
                   <td colSpan={cols.length} style={{ fontStyle: 'italic', opacity: 0.7 }}>
-                    …另有 {fit.omitted} 个型号，详询销售
+                    {zh ? `…另有 ${fit.omitted} 个型号，详询销售` : `…${fit.omitted} more sizes, contact sales`}
                   </td>
                 </tr>
               )}
@@ -213,8 +246,7 @@ export function SlotContent({ ph, product, settings, resolveImage }: SlotProps):
       )
     }
     case 'points': {
-      const raw = product.points.filter(p => p.title || p.desc)
-      const points = raw.length ? raw.slice(0, 3) : fb.points
+      const points = L.points
       const vertical = ph.h > ph.w
       const fs = fitPointsFont(ph.w, ph.h, vertical, points, ph.fontSize ?? 18)
       return (
@@ -237,11 +269,11 @@ export function SlotContent({ ph, product, settings, resolveImage }: SlotProps):
         <div style={full}>
           <div className={`ctpl-terms${vertical ? ' vertical' : ''}`} style={{ fontSize: fs }}>
             <div className="ctpl-term">
-              <span>TRADE TERMS</span>
+              <span>{zh ? '贸易条款' : 'TRADE TERMS'}</span>
               <b className="ctpl-ellipsis">{product.tradeTerms || '—'}</b>
             </div>
             <div className="ctpl-term">
-              <span>QUOTE VALID UNTIL</span>
+              <span>{zh ? '报价有效期' : 'QUOTE VALID UNTIL'}</span>
               <b className="ctpl-ellipsis">{product.validDays || '—'}</b>
             </div>
           </div>

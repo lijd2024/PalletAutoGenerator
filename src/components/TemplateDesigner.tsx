@@ -20,6 +20,7 @@ const SLOT_LABELS: Record<SlotType, string> = {
   itemNo: '编号',
   image: '主图',
   images: '缩略图组',
+  variants: '颜色变体图',
   colors: '色卡',
   table: '规格报价表',
   points: '卖点组',
@@ -452,6 +453,17 @@ export function TemplateDesigner({ templates, resolveImage, onChange, onBack }: 
               <span>字号（px）</span>
               <NumField value={selected.fontSize ?? 24} min={10} max={120} onCommit={n => updateSelected({ fontSize: n })} />
             </label>
+            {selected.type === 'variants' && (
+              <label className="field">
+                <span>变体图块大小（px，留空自动）</span>
+                <NumField
+                  value={selected.variantTile ?? 0}
+                  min={0}
+                  max={200}
+                  onCommit={n => updateSelected({ variantTile: n === 0 ? undefined : n })}
+                />
+              </label>
+            )}
             {selectedTypeIsText && (
               <>
                 <label className="field">

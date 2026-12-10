@@ -40,7 +40,10 @@ function makeProduct(): Product {
     validDays: '30 days',
     titleEn: 'Dutch Oven',
     tagline: 'tagline',
+    taglineCn: '中文副文案',
     points: [{ title: 'a', desc: 'b' }],
+    pointsCn: [{ title: '甲', desc: '乙' }],
+    colorsEnText: 'red',
     theme: 'classic',
     layout: 'classic',
     updatedAt: Date.now()

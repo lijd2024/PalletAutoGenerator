@@ -9,7 +9,8 @@ const SYMBOL: Record<Currency, string> = { CNY: '¥', USD: '$' }
 export const defaultExportSettings: ExportSettings = {
   currency: 'CNY',
   rate: 7.2,
-  rounding: 'exact'
+  rounding: 'exact',
+  lang: 'zh'
 }
 
 export function round2(v: number): number {

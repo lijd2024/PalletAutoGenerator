@@ -90,9 +90,30 @@ await page.waitForTimeout(400)
 const ghostCount = await page.$$eval('.d-ph-content', els => els.length)
 await page.screenshot({ path: 'test-artifacts/designer-ghost.png' })
 
+await page.click('text=返回列表')
+await page.waitForSelector('.product-card', { timeout: 15000 })
+await page.click('.product-card')
+await page.waitForSelector('.ctpl-slot', { timeout: 15000 })
+const zhTitle = await page.$$eval('.ctpl-slot', els => els.map(e => e.textContent ?? '').join('|'))
+await page.click('text=导出图片 / PDF')
+await page.waitForSelector('.modal-box', { timeout: 15000 })
+await page.click('text=美金 $')
+await page.waitForTimeout(500)
+await page.screenshot({ path: 'test-artifacts/export-usd-english.png' })
+const usdPreview = await page.$$eval('.export-previewpane .ctpl-slot', els => els.map(e => e.textContent ?? '').join('|'))
+
 await browser.close()
 
-const result = { overflowCount: overflow.length, overflow, ghostCount, pageErrors, consoleErrors }
+const result = {
+  overflowCount: overflow.length,
+  overflow,
+  ghostCount,
+  zhTitlePreview: zhTitle,
+  usdPreviewHasEnglishTitle: usdPreview.includes('GREEN JADE'),
+  usdPreview,
+  pageErrors,
+  consoleErrors
+}
 console.log(JSON.stringify(result, null, 2))
 fs.writeFileSync('test-artifacts/e2e-result.json', JSON.stringify(result, null, 2))
-if (overflow.length > 0 || pageErrors.length > 0) process.exit(1)
+if (overflow.length > 0 || pageErrors.length > 0 || !usdPreview.includes('GREEN JADE')) process.exit(1)

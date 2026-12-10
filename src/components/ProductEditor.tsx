@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { AppSettings, CustomTemplate, ImageAsset, Product } from '../types'
+import type { AppSettings, CustomTemplate, ImageAsset, Product, SlotType } from '../types'
 import { PreviewPane } from './PreviewPane'
 import { ImageUploader } from './ImageUploader'
 import { SpecTableEditor } from './SpecTableEditor'
@@ -95,6 +95,22 @@ const LAYOUTS: Array<{ id: Product['layout']; label: string }> = [
   { id: 'gallery', label: '图左版式' },
   { id: 'minimal', label: '极简版式（无大图）' }
 ]
+
+const FIELD_SLOT_MAP: Array<{ label: string; slot: SlotType }> = [
+  { label: '主标题', slot: 'title' },
+  { label: '副标题', slot: 'subtitle' },
+  { label: '副文案', slot: 'tagline' },
+  { label: '编号', slot: 'itemNo' },
+  { label: '主图', slot: 'image' },
+  { label: '缩略图组', slot: 'images' },
+  { label: '颜色变体图', slot: 'variants' },
+  { label: '色卡', slot: 'colors' },
+  { label: '报价表', slot: 'table' },
+  { label: '卖点组', slot: 'points' },
+  { label: '贸易条款', slot: 'terms' }
+]
+
+const ALL_SLOTS: SlotType[] = FIELD_SLOT_MAP.map(f => f.slot)
 
 function numOrZero(raw: string): number {
   const n = Number(raw.trim())
@@ -198,12 +214,26 @@ export function ProductEditor({
     }
   }
 
-  const pointSlots = [0, 1, 2].map(i => product.points[i] ?? { title: '', desc: '' })
+  const pointSlots = [0, 1, 2].map(i => product.points?.[i] ?? { title: '', desc: '' })
+  const cnPointSlots = [0, 1, 2].map(i => product.pointsCn?.[i] ?? { title: '', desc: '' })
   const activeCustom = customTemplates.find(t => t.id === product.customTemplateId)
+  const usedSlots: Set<SlotType> = activeCustom
+    ? new Set(activeCustom.placeholders.map(p => p.type))
+    : new Set<SlotType>(ALL_SLOTS)
+
+  const badge = (slots: SlotType[]) =>
+    activeCustom && !slots.some(s => usedSlots.has(s)) ? (
+      <span className="badge-unused">当前模板未使用</span>
+    ) : null
   const setPoint = (i: number, patch: Partial<{ title: string; desc: string }>) => {
-    const arr = [0, 1, 2].map(j => product.points[j] ?? { title: '', desc: '' })
+    const arr = [0, 1, 2].map(j => product.points?.[j] ?? { title: '', desc: '' })
     arr[i] = { ...arr[i], ...patch }
     set({ points: arr })
+  }
+  const setPointCn = (i: number, patch: Partial<{ title: string; desc: string }>) => {
+    const arr = [0, 1, 2].map(j => product.pointsCn?.[j] ?? { title: '', desc: '' })
+    arr[i] = { ...arr[i], ...patch }
+    set({ pointsCn: arr })
   }
 
   return (
@@ -246,6 +276,7 @@ export function ProductEditor({
         <section className="panel">
           <div className="panel-head">
             <h3>颜色</h3>
+            <div className="right">{badge(['colors', 'variants'])}</div>
           </div>
           <label className="field">
             <span>颜色（用 / 、| 分隔）</span>
@@ -253,6 +284,14 @@ export function ProductEditor({
               value={product.colorsText}
               onChange={e => set({ colorsText: e.target.value, colors: mergeColorImages(e.target.value, product.colors) })}
               placeholder="如 红色/白色/宝蓝色"
+            />
+          </label>
+          <label className="field">
+            <span>颜色英文名（用 / 分隔，顺序与中文一致；英文版货盘显示）</span>
+            <input
+              value={product.colorsEnText ?? ''}
+              onChange={e => set({ colorsEnText: e.target.value })}
+              placeholder="如 red/white/blue"
             />
           </label>
           {product.colors.length > 0 && (
@@ -283,6 +322,7 @@ export function ProductEditor({
             <h3>产品图片</h3>
             <div className="right">
               <span className="hint">共 {product.images.length} 张{cutoutBusy ? ' · 抠图中…' : ''}</span>
+              {badge(['image', 'images', 'variants'])}
             </div>
           </div>
           <ImageUploader
@@ -301,6 +341,7 @@ export function ProductEditor({
             <h3>规格型号</h3>
             <div className="right">
               <span className="hint">共 {product.specs.length} 个型号</span>
+              {badge(['table'])}
             </div>
           </div>
           <SpecTableEditor specs={product.specs} onChange={rows => set({ specs: rows })} />
@@ -323,6 +364,7 @@ export function ProductEditor({
         <section className="panel">
           <div className="panel-head">
             <h3>报价信息</h3>
+            <div className="right">{badge(['terms'])}</div>
           </div>
           <div className="form-grid">
             <label className="field">
@@ -353,36 +395,74 @@ export function ProductEditor({
           <div className="panel-head">
             <h3>文案与模板</h3>
             <div className="right">
+              {badge(['title', 'subtitle', 'tagline', 'points'])}
               <button className="btn btn-sm" disabled={aiBusy} onClick={onGenerateCopy}>
-                {aiBusy ? '生成中…' : settings.ai ? 'AI 生成文案' : 'AI 生成文案（规则引擎）'}
+                {aiBusy ? '生成中…' : settings.ai ? 'AI 生成英文版' : 'AI 生成英文版（规则引擎）'}
               </button>
             </div>
           </div>
+          {activeCustom && (
+            <div className="slot-chips">
+              {FIELD_SLOT_MAP.map(f => (
+                <span key={f.slot} className={`slot-chip${usedSlots.has(f.slot) ? ' used' : ' unused'}`}>
+                  {usedSlots.has(f.slot) ? `✓ ${f.label}` : `${f.label}（未使用）`}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="form-grid">
             <label className="field field-full">
-              <span>主标题（英文大字）</span>
+              <span>主标题（英文大字；中文版标题即「产品名称（中文）」）</span>
               <input value={product.titleEn} onChange={e => set({ titleEn: e.target.value })} placeholder="如 Dutch Oven" />
             </label>
-            <label className="field field-full">
+            <label className="field">
+              <span>副文案（中文一句话）</span>
+              <input
+                value={product.taglineCn ?? ''}
+                onChange={e => set({ taglineCn: e.target.value })}
+                placeholder="如 珐琅铸铁锅，为日常美食烹饪而生"
+              />
+            </label>
+            <label className="field">
               <span>副文案（英文一句话）</span>
               <input value={product.tagline} onChange={e => set({ tagline: e.target.value })} />
             </label>
           </div>
-          <div className="points-grid" style={{ marginTop: 10 }}>
-            {pointSlots.map((pt, i) => (
-              <div className="point-row" key={i}>
-                <input
-                  value={pt.title}
-                  placeholder={`卖点${i + 1}标题`}
-                  onChange={e => setPoint(i, { title: e.target.value })}
-                />
-                <input
-                  value={pt.desc}
-                  placeholder={`卖点${i + 1}描述`}
-                  onChange={e => setPoint(i, { desc: e.target.value })}
-                />
-              </div>
-            ))}
+          <div className="copy-grid" style={{ marginTop: 12 }}>
+            <div>
+              <p className="variant-title">中文卖点</p>
+              {[0, 1, 2].map(i => (
+                <div className="point-row" key={`cn-${i}`}>
+                  <input
+                    value={cnPointSlots[i].title}
+                    placeholder={`卖点${i + 1}标题`}
+                    onChange={e => setPointCn(i, { title: e.target.value })}
+                  />
+                  <input
+                    value={cnPointSlots[i].desc}
+                    placeholder={`卖点${i + 1}描述`}
+                    onChange={e => setPointCn(i, { desc: e.target.value })}
+                  />
+                </div>
+              ))}
+            </div>
+            <div>
+              <p className="variant-title">English 卖点</p>
+              {[0, 1, 2].map(i => (
+                <div className="point-row" key={`en-${i}`}>
+                  <input
+                    value={pointSlots[i].title}
+                    placeholder={`Point ${i + 1} title`}
+                    onChange={e => setPoint(i, { title: e.target.value })}
+                  />
+                  <input
+                    value={pointSlots[i].desc}
+                    placeholder={`Point ${i + 1} desc`}
+                    onChange={e => setPoint(i, { desc: e.target.value })}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
           <label className="field" style={{ marginTop: 12 }}>
             <span>自定义模板</span>

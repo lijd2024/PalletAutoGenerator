@@ -4,6 +4,8 @@ export type ThemeId = 'classic' | 'violet' | 'forest' | 'noir' | 'azure'
 
 export type LayoutId = 'classic' | 'gallery' | 'minimal'
 
+export type Lang = 'zh' | 'en'
+
 export type SlotType =
   | 'title'
   | 'subtitle'
@@ -11,6 +13,7 @@ export type SlotType =
   | 'itemNo'
   | 'image'
   | 'images'
+  | 'variants'
   | 'colors'
   | 'table'
   | 'points'
@@ -28,6 +31,7 @@ export interface TemplatePlaceholder {
   textColor?: string
   align?: 'left' | 'center' | 'right'
   text?: string
+  variantTile?: number
 }
 
 export interface CustomTemplate {
@@ -85,6 +89,9 @@ export interface Product {
   titleEn: string
   tagline: string
   points: SellingPoint[]
+  pointsCn: SellingPoint[]
+  taglineCn: string
+  colorsEnText: string
   theme: ThemeId
   layout: LayoutId
   customTemplateId?: string
@@ -97,6 +104,7 @@ export interface ExportSettings {
   currency: Currency
   rate: number
   rounding: RoundingMode
+  lang?: Lang
 }
 
 export interface AiConfig {

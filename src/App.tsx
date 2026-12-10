@@ -28,8 +28,12 @@ export default function App() {
       list = [demoProduct()]
       saveProducts(list)
     }
+    const cts = loadCustomTemplates()
     const ids = new Set<string>()
     list.forEach(p => p.images.forEach(i => ids.add(i.id)))
+    cts.forEach(t => {
+      if (t.backgroundId) ids.add(t.backgroundId)
+    })
     setProducts(list)
     Promise.all(Array.from(ids).map(id => ensureImageUrl(id))).then(() => setImageTick(t => t + 1))
   }, [])
@@ -49,6 +53,13 @@ export default function App() {
   }
 
   const updateCustomTemplates = (list: CustomTemplate[]) => {
+    const removedBgIds = customTemplates
+      .filter(t => !list.some(x => x.id === t.id) && t.backgroundId)
+      .map(t => t.backgroundId!)
+    removedBgIds.forEach(id => {
+      void deleteImageBlob(id)
+      revokeImageUrl(id)
+    })
     setCustomTemplates(list)
     saveCustomTemplates(list)
   }

@@ -1,4 +1,4 @@
-import type { Product, SpecRow } from '../types'
+import type { Lang, Product, SpecRow } from '../types'
 import type { Currency, RoundingMode } from './price'
 import { convertPrice, formatPrice, trimNum } from './price'
 
@@ -13,22 +13,23 @@ export interface PriceContext {
   rounding: RoundingMode
 }
 
-export function buildColumns(minQty: number): TableColumn[] {
+export function buildColumns(minQty: number, lang: Lang = 'en'): TableColumn[] {
+  const zh = lang === 'zh'
   const cols: TableColumn[] = [
-    { key: 'model', label: 'ITEM' },
-    { key: 'height', label: 'H.(CM)' }
+    { key: 'model', label: zh ? '型号' : 'ITEM' },
+    { key: 'height', label: zh ? '高度(cm)' : 'H.(CM)' }
   ]
   if (minQty > 0) {
-    cols.push({ key: 'price1', label: `< ${minQty}` })
-    cols.push({ key: 'price2', label: `≥ ${minQty}` })
+    cols.push({ key: 'price1', label: zh ? `<${minQty}件` : `< ${minQty}` })
+    cols.push({ key: 'price2', label: zh ? `≥${minQty}件` : `≥ ${minQty}` })
   } else {
-    cols.push({ key: 'priceAny', label: 'PRICE' })
+    cols.push({ key: 'priceAny', label: zh ? '价格' : 'PRICE' })
   }
   cols.push(
-    { key: 'netWeight', label: 'N.W.(KG)' },
-    { key: 'qtyPerBox', label: 'QTY/BOX' },
-    { key: 'boxSize', label: 'BOX SIZE' },
-    { key: 'grossWeight', label: 'G.W.(KG)' }
+    { key: 'netWeight', label: zh ? '单重(kg)' : 'N.W.(KG)' },
+    { key: 'qtyPerBox', label: zh ? '装箱量' : 'QTY/BOX' },
+    { key: 'boxSize', label: zh ? '箱规' : 'BOX SIZE' },
+    { key: 'grossWeight', label: zh ? '毛重(kg)' : 'G.W.(KG)' }
   )
   return cols
 }

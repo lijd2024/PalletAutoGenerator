@@ -57,6 +57,8 @@ export function generateCopyFallback(p: Product): CopyResult {
 
 const SYSTEM_PROMPT =
   'You are a senior B2B export marketing copywriter for home and kitchen products. ' +
+  'The user provides Chinese product info (name, tagline, selling points). ' +
+  'Translate and adapt it into professional English B2B copy. ' +
   'Reply with STRICT JSON only, no markdown: ' +
   '{"title": string (English product title, Title Case, max 30 chars), ' +
   '"tagline": string (English marketing sentence, max 95 chars), ' +
@@ -70,7 +72,9 @@ export async function generateCopyWithLLM(p: Product, cfg: AiConfig): Promise<Co
     series: p.series,
     colors: p.colorsText,
     sizes: p.specs.map(s => s.model).filter(Boolean),
-    priceTerms: p.priceNote
+    priceTerms: p.priceNote,
+    taglineCn: p.taglineCn,
+    pointsCn: p.pointsCn
   }
   const url = cfg.baseURL.replace(/\/+$/, '') + '/chat/completions'
   const res = await fetch(url, {

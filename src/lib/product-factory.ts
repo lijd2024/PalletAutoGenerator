@@ -23,7 +23,10 @@ export function blankProduct(): Product {
     validDays: '30 days',
     titleEn: '',
     tagline: '',
+    taglineCn: '',
     points: [],
+    pointsCn: [],
+    colorsEnText: '',
     theme: 'classic',
     layout: 'classic',
     updatedAt: Date.now()
@@ -67,11 +70,18 @@ export function demoProduct(): Product {
     validDays: '30 days',
     titleEn: 'Dutch Oven',
     tagline: 'Enameled Cast Iron Dutch Oven for Everyday Gourmet Cooking',
+    taglineCn: '珐琅铸铁锅，为日常美食烹饪而生',
     points: [
       { title: 'Premium Enamel Finish', desc: 'Durable, smooth and easy to clean' },
       { title: 'Excellent Heat Retention', desc: 'Even heating for better flavor' },
       { title: 'Versatile Use', desc: 'Stovetop, oven and induction compatible' }
     ],
+    pointsCn: [
+      { title: '釉面工艺', desc: '耐用光滑，易于清洁' },
+      { title: '锁热出色', desc: '受热均匀，风味更佳' },
+      { title: '一锅多用', desc: '燃气、烤箱、电磁炉通用' }
+    ],
+    colorsEnText: 'red/orange/white/grey/black/royal blue',
     theme: 'classic',
     layout: 'classic',
     updatedAt: Date.now()

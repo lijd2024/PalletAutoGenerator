@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ExportSettings, Product, SpecRow } from '../types'
 import { buildColumns, buildThumbs, cellValue } from '../lib/table'
-import { generateCopyFallback } from '../lib/copy'
+import { localizedContent, resolveLang } from '../lib/i18n'
 import { paginateSpecs } from '../lib/pagination'
 
 interface TemplateProps {
@@ -42,24 +42,23 @@ function truncate(text: string, max: number): string {
 }
 
 export function Template({ product, settings, resolveImage, pageIndex = 0 }: TemplateProps) {
-  const fb = generateCopyFallback(product)
   const layout = product.layout ?? 'classic'
+  const lang = resolveLang(settings)
+  const L = localizedContent(product, lang)
   const pages = paginateSpecs(product.specs, layout)
   const page = pages[Math.min(pageIndex, pages.length - 1)]
 
-  const rawTitle = (product.titleEn || product.nameEn || product.name || fb.title).trim() || 'Product'
-  const title = truncate(rawTitle, 44)
-  const cnTitle = truncate(product.name.trim(), 30)
-  const rawTagline = (product.tagline || fb.tagline).trim()
-  const tagline = truncate(rawTagline, 110)
-  const rawPoints = product.points.filter(p => p.title || p.desc)
-  const points = rawPoints.length ? rawPoints.slice(0, 3) : fb.points
+  const rawTitle = L.title
+  const title = truncate(lang === 'en' ? rawTitle.toLocaleUpperCase('en-US') : rawTitle, 44)
+  const subTitle = truncate(L.subtitle, 30)
+  const tagline = truncate(L.tagline, 110)
+  const points = L.points
 
-  const shownColors = product.colors.slice(0, 16)
+  const shownColors = product.colors.slice(0, 16).map((c, i) => ({ ...c, name: L.colorNames[i] ?? c.name }))
   const extraColors = product.colors.length - shownColors.length
 
-  const cols = buildColumns(product.minQty).map((c, i) =>
-    i === 0 && page.index > 0 ? { ...c, label: `${c.label} (CONT.)` } : c
+  const cols = buildColumns(product.minQty, lang).map((c, i) =>
+    i === 0 && page.index > 0 ? { ...c, label: `${c.label} ${lang === 'zh' ? '(续)' : '(CONT.)'}` } : c
   )
   const rows: SpecRow[] = page.rows
   const images = product.images
@@ -69,7 +68,7 @@ export function Template({ product, settings, resolveImage, pageIndex = 0 }: Tem
 
   const colorsPanel = shownColors.length > 0 && (
     <div className="tpl-colors">
-      <div className="tpl-colors-label">AVAILABLE COLORS</div>
+                <div className="tpl-colors-label">{lang === 'zh' ? '可选颜色' : 'AVAILABLE COLORS'}</div>
       <ul className="tpl-color-list">
         {shownColors.map(c => (
           <li key={`${c.name}-${c.hex}`}>
@@ -100,25 +99,30 @@ export function Template({ product, settings, resolveImage, pageIndex = 0 }: Tem
         <header className="tpl-header">
           <div className="tpl-titleblock">
             <h1 className="tpl-title-en">{title}</h1>
-            {cnTitle && <h2 className="tpl-title-cn">{cnTitle}</h2>}
+            {subTitle && <h2 className="tpl-title-cn">{subTitle}</h2>}
             {product.itemNo.trim() && (
-              <div className="tpl-itemno">{truncate(`ITEM NO. ${product.itemNo.trim()}`, 40)}</div>
+              <div className="tpl-itemno">
+                {truncate(
+                  lang === 'zh' ? `编号 ${product.itemNo.trim()}` : `ITEM NO. ${product.itemNo.trim()}`,
+                  40
+                )}
+              </div>
             )}
             <div className="tpl-goldbar" />
             <p className="tpl-tagline">{tagline}</p>
           </div>
           <div className="tpl-terms">
             <div className="tpl-term">
-              <span>TRADE TERMS</span>
+              <span>{lang === 'zh' ? '贸易条款' : 'TRADE TERMS'}</span>
               <b>{product.tradeTerms || '—'}</b>
             </div>
             <div className="tpl-term">
-              <span>QUOTE VALID UNTIL</span>
+              <span>{lang === 'zh' ? '报价有效期' : 'QUOTE VALID UNTIL'}</span>
               <b>{product.validDays || '—'}</b>
             </div>
             {page.total > 1 && (
               <div className="tpl-term">
-                <span>PAGE</span>
+                <span>{lang === 'zh' ? '页码' : 'PAGE'}</span>
                 <b>
                   {page.index + 1} / {page.total}
                 </b>
@@ -199,7 +203,12 @@ export function Template({ product, settings, resolveImage, pageIndex = 0 }: Tem
           </table>
         </div>
         {product.priceNote.trim() && (
-          <div className="tpl-price-note">PRICE TERMS · {truncate(product.priceNote.trim(), 60)}</div>
+          <div className="tpl-price-note">
+            {truncate(
+              lang === 'zh' ? `价格口径 · ${product.priceNote.trim()}` : `PRICE TERMS · ${product.priceNote.trim()}`,
+              60
+            )}
+          </div>
         )}
       </div>
     </div>
